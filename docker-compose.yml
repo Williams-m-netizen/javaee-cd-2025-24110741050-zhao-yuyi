@@ -1,0 +1,34 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: office-supplies-db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pwd}
+      MYSQL_DATABASE: office_supplies
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot_pwd"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: office-supplies-app
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?请在 .env 中配置 SECRET_KEY}
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD:-root_pwd}@db:3306/office_supplies?charset=utf8mb4
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "python init_db.py && gunicorn -w 2 -b 0.0.0.0:5000 app:create_app()"
+
+volumes:
+  db_data:
