@@ -1,7 +1,28 @@
-# 企业办公用品采购与审批
+# 企业办公用品采购与领用管理系统
 
-> 题目来源：《Java EE 及高级开发课程设计》126 题题库 · 第 1 类「企业信息管理」· 第 10 题
-> 业务范围：办公用品分类维护、库存预警、采购申请（审批→到货入库）、领用申请（审批→发放出库）、三类角色权限
+| 项目信息 | 内容 |
+|----------|------|
+| 课程 | Java EE 及高级开发课程设计 |
+| 学号 | 24110741050 |
+| 姓名 | 赵禹懿（zhaoyuyi） |
+| 仓库名 | `javaee-cd-2026-24110741050-zhaoyuyi` |
+| 题目来源 | 《Java EE 及高级开发课程设计》126 题题库 · 第 1 类「企业信息管理」· 第 10 题 |
+| 业务范围 | 办公用品分类维护、库存预警、采购申请（审批→到货入库）、领用申请（审批→发放出库）、三类角色权限 |
+| 技术栈 | Python 3.8+ / Flask 3.0 / Flask-SQLAlchemy / SQLite / Bootstrap 5 |
+
+## 0. 必备交付物索引
+
+| 必备项 | 位置 | 说明 |
+|--------|------|------|
+| 数据库脚本 | [`db/schema.sql`](db/schema.sql)、[`db/init_data.sql`](db/init_data.sql)、[`sql/init.sql`](sql/init.sql) | 建表脚本 + 初始化数据；`sql/init.sql` 为单文件合并版，可直接在 SQLite 客户端执行 |
+| AI 使用日志 | [`AI_LOG.md`](AI_LOG.md) | L2 协作逐条记录：时间、提示要点、产出、采纳与修改、未采纳建议及理由 |
+| 架构设计文档 | [`docs/设计/架构设计说明书.md`](docs/设计/架构设计说明书.md) | 分层职责、技术选型 ADR、备选方案取舍、包结构 |
+| 数据库设计文档 | [`docs/设计/数据库设计说明书.md`](docs/设计/数据库设计说明书.md) | 10 张表字段说明、ER 关系、3NF 说明、事务边界 |
+| 需求文档 | [`docs/需求/需求规格说明书.md`](docs/需求/需求规格说明书.md)、[`docs/需求/需求分析说明书.docx`](docs/需求/需求分析说明书.docx) | v0.1→v1.0 三轮迭代痕迹；Word 版为答辩版（含用例图、状态机图、验收清单） |
+| 接口清单 | [`docs/设计/接口清单.md`](docs/设计/接口清单.md) | 全部路由、权限矩阵、错误响应 |
+| 测试报告 | [`docs/测试/测试用例与测试报告.md`](docs/测试/测试用例与测试报告.md) | 用例、缺陷登记、风险 |
+| 部署说明 | [`DEPLOY.md`](DEPLOY.md)、`Dockerfile`、`docker-compose.yml` | 单机与容器两种部署方式 |
+| 答辩材料 | `答辩材料/` | 答辩 PPT、演示脚本、工程总结报告、部署说明 |
 
 ## 1. 技术栈
 
@@ -19,14 +40,17 @@
 ## 2. 目录结构
 
 ```
-office-supplies-management/
+javaee-cd-2026-24110741050-zhaoyuyi/
 ├── README.md                 ← 本文件
 ├── AI_LOG.md                 ← AI 使用日志（按课程要求）
+├── DEPLOY.md                 ← 部署说明
 ├── requirements.txt          ← 依赖清单
 ├── config.py                 ← 配置
 ├── app.py                    ← 应用入口
-├── models.py                 ← ORM 模型
-├── init_db.py                ← 数据库初始化
+├── models.py                 ← ORM 模型（10 张表）
+├── init_db.py                ← 数据库初始化（生成 SQLite 与示例数据）
+├── Dockerfile                ← 容器镜像
+├── docker-compose.yml        ← 容器编排
 ├── routes/                   ← 路由层（Blueprint 分模块）
 │   ├── auth.py               登录登出
 │   ├── main.py               仪表盘
@@ -35,16 +59,21 @@ office-supplies-management/
 │   ├── purchase.py           采购申请
 │   ├── requisition.py        领用申请
 │   └── approval.py           审批中心
+├── utils/                    ← 公共工具（单号生成等）
 ├── templates/                ← Jinja2 模板
 ├── docs/
 │   ├── 需求/需求规格说明书.md
+│   ├── 需求/需求分析说明书.docx
 │   ├── 设计/架构设计说明书.md
 │   ├── 设计/数据库设计说明书.md
 │   ├── 设计/接口清单.md
 │   └── 测试/测试用例与测试报告.md
 ├── db/
-│   ├── schema.sql            建表脚本（参考）
-│   └── init_data.sql         初始化数据（参考）
+│   ├── schema.sql            建表脚本
+│   └── init_data.sql         初始化数据
+├── sql/
+│   └── init.sql              建表 + 初始化合并版（单文件可直接执行）
+├── 答辩材料/                 ← 答辩 PPT、演示脚本、工程总结报告、部署说明
 ├── 启动系统.bat               ← 一键启动
 ├── 停止服务.bat               ← 一键停止
 └── .gitignore
@@ -148,8 +177,8 @@ L1 场景（代码补全、报错解释、注释润色）无需逐条记录；L2
 
 1. 安装 Python 3.8+（勾选 Add to PATH）
 2. 安装 Git
-3. 克隆仓库：`git clone https://github.com/你的用户名/javaee-cd-2025-学号-姓名.git`
-4. 进入目录：`cd javaee-cd-2025-学号-姓名`
+3. 克隆仓库：`git clone https://github.com/Williams-m-netizen/javaee-cd-2026-24110741050-zhaoyuyi.git`
+4. 进入目录：`cd javaee-cd-2026-24110741050-zhaoyuyi`
 5. 安装依赖：`pip install -r requirements.txt`
 6. 初始化数据库：`python init_db.py`
 7. 启动：`python app.py`
